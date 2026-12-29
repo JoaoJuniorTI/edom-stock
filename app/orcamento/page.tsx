@@ -5,7 +5,11 @@ import { generateQuotePDF, openQuotePDFWindow } from '@/lib/pdf'
 import { Plus, Trash2, FileText, Search, User, Truck, Tag, RefreshCw, FilePlus, Upload } from 'lucide-react'
 
 interface Product { id:number;name:string;brand:string;volumes:{volume_ml:number;price:number}[] }
-interface QuoteItem { product_id:number;product_name:string;brand:string;volume_ml:number;price:number }
+interface QuoteItem { product_id:number;product_name:string;brand:string;volume_ml:number;price:number;recravado?:boolean }
+
+// Acréscimo por perfume em frasco recravado. O price do item já inclui esse valor.
+const ACRESCIMO_RECRAVADO = 2
+const comRecravado = (base:number, recravado?:boolean) => recravado ? Math.round((base+ACRESCIMO_RECRAVADO)*100)/100 : base
 
 export default function OrcamentoPage() {
   const [products,setProducts]           = useState<Product[]>([])
@@ -16,6 +20,7 @@ export default function OrcamentoPage() {
   const [showSugg,setShowSugg]           = useState(false)
   const [selProduct,setSelProduct]       = useState<Product|null>(null)
   const [selVolume,setSelVolume]         = useState('')
+  const [selRecravado,setSelRecravado]   = useState(false)
   const [note,setNote]                   = useState('')
   const [freteValor,setFreteValor]       = useState('')
   const [freteTransp,setFreteTransp]     = useState('')
@@ -38,6 +43,7 @@ export default function OrcamentoPage() {
   const clientContactRef = useRef<HTMLInputElement>(null)
   const searchRef        = useRef<HTMLInputElement>(null)
   const volumeRef        = useRef<HTMLSelectElement>(null)
+  const recravadoRef     = useRef<HTMLInputElement>(null)
   const addBtnRef        = useRef<HTMLButtonElement>(null)
   const freteTranspRef   = useRef<HTMLInputElement>(null)
   const freteValorRef    = useRef<HTMLInputElement>(null)
@@ -81,12 +87,22 @@ export default function OrcamentoPage() {
     if(!selProduct||!selVolume) return
     const v = selProduct.volumes.find(v=>v.volume_ml===Number(selVolume))
     if(!v) return
-    setItems(prev=>[...prev,{product_id:selProduct.id,product_name:selProduct.name,brand:selProduct.brand,volume_ml:v.volume_ml,price:Number(v.price)}])
-    setSearch(''); setSelProduct(null); setSelVolume(''); setSuggIdx(-1)
+    setItems(prev=>[...prev,{product_id:selProduct.id,product_name:selProduct.name,brand:selProduct.brand,volume_ml:v.volume_ml,price:comRecravado(Number(v.price),selRecravado),recravado:selRecravado}])
+    setSearch(''); setSelProduct(null); setSelVolume(''); setSelRecravado(false); setSuggIdx(-1)
     setTimeout(()=>searchRef.current?.focus(), 50)
   }
 
   function removeItem(idx:number){ setItems(prev=>prev.filter((_,i)=>i!==idx)) }
+
+  // Marca/desmarca o frasco recravado de um item, somando ou tirando o acréscimo
+  function toggleRecravado(idx:number){
+    setItems(prev=>prev.map((it,i)=>{
+      if(i!==idx) return it
+      const recravado = !it.recravado
+      const delta = recravado ? ACRESCIMO_RECRAVADO : -ACRESCIMO_RECRAVADO
+      return {...it, recravado, price:Math.round((it.price+delta)*100)/100}
+    }))
+  }
 
   // Navega no dropdown de sugestões com setas e seleciona com Enter
   function handleSearchKey(e: KeyboardEvent<HTMLInputElement>){
@@ -110,7 +126,7 @@ export default function OrcamentoPage() {
   function handleVolumeKey(e: KeyboardEvent<HTMLSelectElement>){
     if(e.key==='Tab' && !e.shiftKey){
       e.preventDefault()
-      addBtnRef.current?.focus()
+      recravadoRef.current?.focus()
     }
   }
 
@@ -172,7 +188,7 @@ export default function OrcamentoPage() {
       number: quoteNumber || `ED-${Date.now().toString().slice(-6)}`,
       client_name: clientName,
       client_contact: clientContact,
-      items: items.map(i=>({product_name:i.product_name,brand:i.brand,volume_ml:i.volume_ml,price:i.price})),
+      items: items.map(i=>({product_name:i.product_name,brand:i.brand,volume_ml:i.volume_ml,price:i.price,recravado:i.recravado})),
       frete_valor: frete,
       frete_transp: freteTransp,
       desconto_tipo: descontoTipo,
@@ -266,8 +282,9 @@ export default function OrcamentoPage() {
       if(!p) return it
       const v = p.volumes.find(vv=>vv.volume_ml===it.volume_ml)
       if(!v) return it
-      if(Number(v.price)!==it.price || p.name!==it.product_name || p.brand!==it.brand) changed++
-      return {...it, price:Number(v.price), product_name:p.name, brand:p.brand}
+      const price = comRecravado(Number(v.price), it.recravado)
+      if(price!==it.price || p.name!==it.product_name || p.brand!==it.brand) changed++
+      return {...it, price, product_name:p.name, brand:p.brand}
     }))
     setSaveMsg({text: changed>0?`Preços atualizados (${changed} ${changed===1?'item':'itens'}).`:'Os preços já estavam atualizados.', ok:true})
     setTimeout(()=>setSaveMsg({text:'',ok:true}), 4000)
@@ -307,7 +324,7 @@ export default function OrcamentoPage() {
     setQuoteId(null); setQuoteNumber(null); setQuoteCreatedAt(null)
     setClientName(''); setClientContact(''); setItems([])
     setFreteValor(''); setFreteTransp(''); setDescontoTipo('reais'); setDescontoValor(''); setNote('')
-    setSearch(''); setSelProduct(null); setSelVolume(''); setSuggIdx(-1)
+    setSearch(''); setSelProduct(null); setSelVolume(''); setSelRecravado(false); setSuggIdx(-1)
     setSaveMsg({text:'',ok:true}); setImportMsg({text:'',ok:true})
     if(typeof window!=='undefined' && window.history) window.history.replaceState(null,'','/orcamento')
   }
@@ -434,6 +451,18 @@ export default function OrcamentoPage() {
               </select>
             </div>
 
+            {/* Frasco recravado */}
+            <label style={{display:'flex',alignItems:'center',gap:8,fontSize:13,color:'var(--t2)',cursor:'pointer',padding:'11px 0'}}>
+              <input
+                ref={recravadoRef}
+                type="checkbox"
+                checked={selRecravado}
+                onChange={e=>setSelRecravado(e.target.checked)}
+                style={{width:16,height:16,accentColor:'var(--gold)',cursor:'pointer'}}
+              />
+              Frasco recravado (+ R$ {ACRESCIMO_RECRAVADO.toFixed(2).replace('.',',')})
+            </label>
+
             {/* Botão Adicionar */}
             <button
               ref={addBtnRef}
@@ -460,7 +489,7 @@ export default function OrcamentoPage() {
             </div>
             <div style={{overflowX:'auto'}}>
               <table style={{minWidth:400}}>
-                <thead><tr><th style={{width:32}}>#</th><th>Produto</th><th>Volume</th><th>Preço</th><th style={{width:40}}></th></tr></thead>
+                <thead><tr><th style={{width:32}}>#</th><th>Produto</th><th>Volume</th><th style={{textAlign:'center'}}>Recravado</th><th>Preço</th><th style={{width:40}}></th></tr></thead>
                 <tbody>
                   {items.map((item,idx)=>(
                     <tr key={idx}>
@@ -470,6 +499,16 @@ export default function OrcamentoPage() {
                         <div style={{fontSize:11.5,color:'var(--t4)',marginTop:1}}>{item.brand}</div>
                       </td>
                       <td><span style={{color:'var(--gold)',fontWeight:700,fontSize:13.5}}>{item.volume_ml}ml</span></td>
+                      <td style={{textAlign:'center'}}>
+                        <input
+                          type="checkbox"
+                          checked={!!item.recravado}
+                          onChange={()=>toggleRecravado(idx)}
+                          aria-label={`Frasco recravado: ${item.product_name}`}
+                          title="Frasco recravado"
+                          style={{width:16,height:16,accentColor:'var(--gold)',cursor:'pointer'}}
+                        />
+                      </td>
                       <td><span style={{fontWeight:600,fontSize:14}}>R$ {item.price.toFixed(2).replace('.',',')}</span></td>
                       <td><button className="btn-ghost" style={{padding:'5px 8px',border:'none',background:'transparent'}} onClick={()=>removeItem(idx)} tabIndex={-1}><Trash2 size={14} style={{color:'var(--danger)'}}/></button></td>
                     </tr>

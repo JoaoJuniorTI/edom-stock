@@ -12,6 +12,7 @@ export interface QuotePdfItem {
   brand: string
   volume_ml: number
   price: number
+  recravado?: boolean // o price já inclui o acréscimo
 }
 
 export interface QuotePdfData {
@@ -76,7 +77,7 @@ export async function generateQuotePDF(data: QuotePdfData, preOpenedWindow?: Win
 
     const itemRows = data.items.map(i => `
       <tr>
-        <td style="padding:10px 12px;border-bottom:1px solid #F5EFE4;font-size:13px">${i.product_name}</td>
+        <td style="padding:10px 12px;border-bottom:1px solid #F5EFE4;font-size:13px">${i.product_name}${i.recravado ? '<div style="font-size:10.5px;color:#A8842C;margin-top:2px">Frasco recravado</div>' : ''}</td>
         <td style="padding:10px 12px;border-bottom:1px solid #F5EFE4;font-size:11.5px;color:#888">${i.brand}</td>
         <td style="padding:10px 12px;border-bottom:1px solid #F5EFE4;text-align:center;font-size:13px">${i.volume_ml}ml</td>
         <td style="padding:10px 12px;border-bottom:1px solid #F5EFE4;text-align:right;font-weight:600;font-size:13px">${fmt(Number(i.price))}</td>

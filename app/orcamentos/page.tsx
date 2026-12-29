@@ -7,7 +7,7 @@ import { generateQuotePDF } from '@/lib/pdf'
 
 interface Quote {
   id:number; number:string; client_name:string; client_contact:string|null;
-  items:{product_name:string;brand:string;volume_ml:number;price:number}[];
+  items:{product_name:string;brand:string;volume_ml:number;price:number;recravado?:boolean}[];
   frete_valor:string; frete_transp:string|null;
   desconto_tipo:'reais'|'percent'; desconto_valor:string; note:string|null;
   total:string; created_at:string; updated_at:string
